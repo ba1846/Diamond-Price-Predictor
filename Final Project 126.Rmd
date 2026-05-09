@@ -1,0 +1,218 @@
+---
+title: "Final Project PSTAT 126"
+author: "Bernard Abousleiman"
+output: pdf_document
+date: "2025-12-04"
+---
+
+```{r setup, include=FALSE, message=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(readr)
+library(knitr)
+library(ggplot2)
+library(car)
+library(dplyr)
+setwd("/Users/bernardabousleiman/Downloads/Final Project 126")
+```
+
+**Part 1: Data Description and Descriptive Statistics**
+1. Select a Random Sample
+```{r}
+diamond_pop <- read.csv("/Users/bernardabousleiman/Downloads/Diamonds Prices2022.csv")
+
+set.seed(126)
+diamond_sample <- diamond_pop %>% sample_n(1500)
+```
+
+2. Describe all the Variables
+```{r, fig.show="hold", out.width="50%"}
+str(diamond_sample)
+summary(diamond_sample)
+
+#Histograms
+par(mfrow = c(2,2))
+hist(diamond_sample$price, main="Price Distribution", xlab="Price", col="green")
+hist(diamond_sample$carat, main="Carat Distribution", xlab="Carat", col="orange")
+hist(diamond_sample$depth, main="Depth Distribution", xlab="Depth", col="black")
+hist(diamond_sample$table, main="Table Distribution", xlab="Table", col="lightblue")
+```
+The distribution of price is strongly skewed to the right. As the diamonds get more expensive they become less frequent.
+The distribution of carats is also skewed to the right, as diamonds get bigger (carats increase) they also become rarer.
+The distribution of depth is centered and symmetric. Depth seems to be consistent with diamonds.
+The distribution of the table is slightly right skewed but mostly in the 55-60 range.
+Higher cut and clarity contribute to better quality diamonds.
+
+```{r barplots, fig.show="hold", out.width="50%"}
+barplot(table(diamond_sample$cut),
+        main = "Distribution of Cut",
+        xlab = "Cut Quality",
+        ylab = "Count",
+        col = "blue")
+
+barplot(table(diamond_sample$clarity),
+        main = "Distribution of Clarity",
+        xlab = "Clarity Grade",
+        ylab = "Count",
+        col = "lightblue")
+```
+
+The cut barplot shows most of our diamonds are in ideal, premium, or very good categories. This left skewness of our sample suggests that there are higher quality cuts in our population.
+
+The clarity barplot shows that most of the grades are in the middle range between SI1 and VS2. The higher quality diamonds in other categories are less frequent.
+
+3. Choose 3 Quantitative and 2 Categorical variables and scheck correlation
+```{r correlations}
+quant_vars <- diamond_sample[, c("price", "carat", "depth", "table")]
+cor(quant_vars, use="complete.obs")
+```
+Price and Carat are strongly and positively correlated at about 0.92. This tells us as the weight of the diamond increases, the price also increases.
+
+Price and Depth have such a small correlation value (0.002) that we can deduce that there is no correlation between them. Depth does not influence the price of a diamond.
+
+Price and table have a weak, positive correlation (0.15). Small increases to table size suggest a slight increase to price.
+
+Carat and depth are almost fully unrelated (0.04) meaning depth measurements don't increase with carat size.
+
+Carat and Table suggest a slight correlation (0.20) meaning large diamonds have slightly larger table percentages.
+
+Depth and Table have a small negative correlation (-0.28) meaning diamonds with deeper proportions have smaller table percentages.
+
+4. Run the multiple linear regression model
+```{r}
+mlr_model <- lm(price ~ carat + depth + table + cut + clarity, data = diamond_sample)
+summary(mlr_model)
+```
+5. Comments
+The results from part 1 matched my expectations, we had carat size correlate to the price of a diamond. We also had a large coefficient for carats confirming that the weight of the diamond immensely impacts the price. Depth and table turned out to be weaker predictors for our model which wasn't surprising. The strongest predictor was carat which drives most of the variability in prices.
+
+
+**Part 2: Sample Linear Regression**
+1. One Predictor and One Response Variable
+```{r}
+slr_model <- lm(price ~ carat, data = diamond_sample)
+summary(slr_model)
+
+```
+Our simple linear regression model utilizes carat as our only predictor. We have a positive slope confirming that price increases as carats increase. The intercept is -2153.1 which is the predicted value for 0 carats which is only so our line will fit. For each increase of one carat we expect the price to increase by 7547.7 dollars. The t-statistic which determines how many standard error the estimated coefficient is form 0 is 95.3. The p-value is very close to 0 which means we reject the null hypothesis because we have a statistically significant relationship between price and carats. The RSE of 1511 suggests the typical difference between our observed values and the regression line. 
+
+2. Interpretations, CI, Plots
+The high R squared (0.8584) shows that carats explain an immense part of the variability in price. The adjusted R squared (0.8583) adjusts for the number of predictors and for our case extremely similar to the R squared value. The F-statistic is 9082 on 1 and 1498 degrees of freedom, this value indicates the overall significance of the model. We still reject the null hypothesis with the F-statistic as well.
+
+```{r Confidence Intervals}
+new_data <- data.frame(carat = 1)
+
+conf_int <- predict(slr_model, new_data, interval = "confidence")
+conf_int
+
+pred_int <- predict(slr_model, new_data, interval = "prediction")
+pred_int
+
+```
+The confidence interval shows the range of average prices of a one carat diamond. The interval width is due to the wider range because individual diamonds vary more than the average. Although the model fits well, there is still some variability.
+
+```{r Regression Plot}
+plot(price ~ carat, data = diamond_sample, 
+     main = "Simple Linear Regression of Price x Carat",
+     xlab = "Carat", ylab = "Price", pch = 16, col = "gray")
+
+abline(slr_model, col = "blue", lwd = 2)
+```
+The scatter plot shows a positive linear trend justifying that higher carat diamonds are consistently more expensive. Our values are closely clustered for low to moderate carats and for higher carat diamonds we see more variability.
+
+
+3. Testing Assumptions and Transformations
+```{r diagnostics_slr, fig.show="hold", out.width="50%"}
+par(mfrow = c(2, 2))
+plot(slr_model)
+par(mfrow = c(1, 1))
+```
+The residual vs fitted plot has a curve which tells us that the relationship between price and carats isn't perfectly linear. Our spread of residuals also increases with larger values showing heteroscedasticity.
+
+The normal Q-Q plot deviates in the tails showing that residuals are not perfectly normally distributed. Variance increases with fitted values.
+
+Both plots suggest that our simple linear regression model violates linearity and the constant variance assumptions. A log transformation of the response variable would improve model performance.
+
+```{r log model, fig.show="hold", out.width="50%"}
+slr_log <- lm(log(price) ~ carat, data = diamond_sample)
+summary(slr_log)
+plot(slr_log)
+```
+Regression diagnostics improved after applying the log transformation. The residuals vs fitted graph shows a more linear curvature showing a more linear relationship between diamond price and carats. The spread of residuals is more uniform showing that the log transformation lowered heteroscedasticity. Although there's still a pattern on the most extreme values the log transformation fits our assumptions much better.
+
+5. Adding other variables and Interpreting
+For our simple model price and carat the adjusted R^2 was 0.8318 showing that carats alone explain 83% of the variability in our log transformed price. Adding depth showed extremely minimal improvement at adjusted R^2 at 0.8326. Adding table to our model accomplished nothing bringing our adjusted R^2 down to 0.8325. Table and depth contribute a very small amount once carat is in the model.
+
+When we added the categorical variables cut and clarity, the adjusted R^2 rose to about 0.9 showing a meaningful contribution to the model. The quality based variables especially clarity add a good amount of explanatory power to our model. Although carat is still the strongest predictor, including clarity and cut meaningfully improves the model fit.
+
+6. Comments on anything of interest
+An observation I made was that the prediction intervals were much wider than the confidence intervals. This shows us that even though we estimated the average diamond price very precisely, diamond prices can still vary due to other variables.
+
+**Part 3**
+1. Approach 1: Best Model
+```{r}
+final_model <- lm(log(price) ~ carat + cut + clarity, data = diamond_sample)
+summary(final_model)
+```
+Our final model includes the predictors carat, cut, and clarity for log(price). Depth and Table were both removed because they were deemed as insignificant predictors. This model increases the R^2 from about 0.83 to 0.85 while using only three predictors so this is the best model. Our final adjusted R^2 is 0.8486 showing that our three predictors contribute to about 85% of the variability in diamond prices. Carat and clarity are our most significant predictors while cut contributed less.
+
+
+2. Detecting Multicollinearity and Comparing AIC/BIC
+```{r}
+vif(final_model)
+
+diamond_sample$cut     <- factor(diamond_sample$cut)
+diamond_sample$clarity <- factor(diamond_sample$clarity)
+
+mlr_log <- lm(log(price) ~ carat + depth + table + cut + clarity, data = diamond_sample)
+
+AIC(slr_log, mlr_log, final_model)
+BIC(slr_log, mlr_log, final_model)
+
+```
+Multicollinearity is when two predictors are highly correlated with one another. Due to our low VIF values we are not concerned about multicollinearity in this model.
+
+For our AIC/BIC comparison, slr_log is our log transformed single linear regression model for carat. Mlr_model has all of our variables; carat, cut, clarity, depth, and table. Our final_model contains just carat, cut, and clarity. Slr_log has AIC: 1629 and BIC: 1645, mlr_model has AIC: 1479 and BIC: 1564, and our final_model has AIC: 1483 and BIC: 1557. Lower AIC/BIC values indicate a better balance between goodness of fit and model complexity. The slr_log model is our weakest model to do having a singular predictor and mlr_log has the best AIC because it prefers more predictors. Final_model has the best BIC because it prefers less predictors. Although mlr_log has the lowest AIC, final_model has the lowest BIC and less predictors so I chose final_model as my best model..
+
+Checking Assumptions:
+```{r fig.show="hold", out.width="50%"}
+plot(final_model)
+```
+In the residuals vs fitted plot our values are centered around 0 with a mild curve. This graph suggests that the log-linear plot is more appropriate compared to our previous plot without the log transformation.
+
+The Normal QQ plot shows most of the points close to the line with a small deviation at the tails. This is acceptable for the normality assumption to be satisfied.
+
+The Scale-Location plot shows an even spread of residuals on the plot so the constant variance assumption is not violated.
+
+Finally, residuals vs leverage does not show any extreme leverage points but it does have a few outliers. These diagnostics suggest that the standard linear assumptions are satisfied in this model. 
+
+3. Confidence and Predicted Intervals for a mean predicted value 
+```{r}
+new_diamond <- data.frame(
+  carat = 1,
+  cut = factor("Ideal", levels = levels(diamond_sample$cut)),
+  clarity = factor("VS2", levels = levels(diamond_sample$clarity))
+)
+
+CI_log_price <- predict(final_model, newdata = new_diamond, interval = "confidence")
+
+PI_log_price <- predict(final_model, newdata = new_diamond, interval = "prediction")
+
+CI_log_price
+PI_log_price
+
+CI_price <- exp(CI_log_price)
+PI_price <- exp(PI_log_price)
+
+CI_price
+PI_price
+```
+Taking a look at a single carat diamond with an "Ideal" cut and a clarity level of VS2 the final model predicts an average price of $3817.24. The 95% CI is $3628-$4016 meaning we are 95% confident that the price lies in this range.
+
+For our 95% prediction interval seems to be much wider at $1757-$8292. This range encapsulates the large uncertainty in this prediction due to how unique individual diamonds can be. 
+
+4. Final Summary
+In this project I summarized 1,500 random diamonds and looked at how both physical traits and qualities influence price. After exploring the sample with summary statistics and different plots, I found that carat and price had the largest influence on the price of a diamond. Other predictors such as cut and clarity showed a meaningful categorical structure but influenced price less. After testing different regression models I found that a log transformation greatly improved the model fit and linearity. The predictor carat alone explained about 83% of variability in diamond price. The final model I selected was: 
+
+                                   log(price) ~ carat + cut + clarity
+      
+This model achieved an adjusted R^2 of 0.85 with no multicollinearity concerns after I checked the GVIF values which were all close to 1. We then found a confidence interval of a single diamond [3628, 4016] and a prediction interval [1757, 8292] which shows us the difference between estimating the average mean of diamond prices (CI) and predicting the value of one diamond(PI). The prediction interval showed us the wide range that rarer diamonds can be worth while confidence showed what we're more likely to see. To conclude, the analysis shows that carats, cut, and clarity are the main drivers of diamond price and a log transformed model is effective at predicting overall diamond prices. 
